@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Preview a single day of Twitter content in an offline queue. Adjust X post times, check review status, find scheduling conflicts and pause the whole preview."
+    />
+    <title>Twitter automation planner for X | Wirebrain</title>
+    <link rel="stylesheet" href="demo.css" />
+    <script src="model.js"></script>
+    <style>
+      textarea,
+      input[type="text"],
+      input[type="time"],
+      select {
+        background: var(--bg);
+        color: inherit;
+        border: 1px solid var(--line);
+        border-radius: 7px;
+        min-width: 0;
+        max-width: 100%;
+        padding: 9px 12px;
+        height: auto;
+        font: inherit;
+      }
+      textarea,
+      input[type="text"] {
+        width: 100%;
+        cursor: text;
+        margin: 8px 0;
+      }
+      textarea {
+        resize: vertical;
+      }
+      .row,
+      .controls,
+      .choice {
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+      button {
+        padding: 7px 15px;
+      }
+      button.action {
+        border: 1px solid var(--line);
+        color: var(--accent);
+      }
+      button:disabled {
+        opacity: 0.55;
+        cursor: default;
+      }
+      article,
+      .result {
+        overflow-wrap: anywhere;
+      }
+      article .row {
+        margin-bottom: 10px;
+      }
+      body {
+        --accent: #9cdbff;
+      }
+      .slot {
+        display: grid;
+        grid-template-columns: 120px 1fr auto;
+        gap: 12px;
+        align-items: center;
+        min-height: 72px;
+        border-top: 1px solid var(--line);
+        padding: 10px 0;
+      }
+      #timeline .slot {
+        grid-template-columns: 55px 1fr;
+      }
+      .slot strong {
+        color: var(--accent);
+        font-family: var(--mono);
+      }
+      .slot small {
+        display: block;
+        color: var(--warm);
+        font-size: 14px;
+      }
+      #pause[aria-pressed="true"] {
+        color: var(--bg);
+      }
+      @media (max-width: 420px) {
+        #slots .slot {
+          grid-template-columns: 1fr auto;
+        }
+        #slots .slot span {
+          grid-row: 1;
+          grid-column: 1/-1;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <a class="brand" href="https://wirebrain.onchainbureau.com/">
+          <svg
+            aria-hidden="true"
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 16 16"
+            width="32"
+            height="32"
+          >
+            <rect width="16" height="16" fill="#07090B" />
+            <path
+              fill="#F3F2ED"
+              d="M8,2L10.25,2C11.955,2 13,3.045 13,4.75L13,6.25L11.75,7.5L14,9L14,11.25C14,12.955 12.955,14 11.25,14L8,14ZM4.75,2L6,2L6,14L4.75,14C3.045,14 2,12.955 2,11.25L2,4.75C2,3.045 3.045,2 4.75,2Z"
+            />
+          </svg>
+          Wirebrain <span>by Onchain Bureau</span>
+        </a>
+        <span class="tag">X queue / Demo</span>
+      </header>
+      <h1>Rehearse your <em>X queue.</em></h1>
+      <p class="lead">
+        Walk through a day of Twitter posts for a fictional studio launch. Change a time, mark a
+        draft as reviewed or pause the whole preview.
+      </p>
+      <noscript>Turn on JavaScript to preview the queue.</noscript>
+      <div class="controls">
+        <label>Preview clock <input id="clock" type="time" value="10:00" /></label
+        ><button class="action" id="pause" aria-pressed="false">Pause queue</button>
+      </div>
+      <div class="grid">
+        <article>
+          <div class="row">
+            <h2>Draft slots</h2>
+            <span class="tag">Reviewed?</span>
+          </div>
+          <div id="slots"></div>
+        </article>
+        <article>
+          <div class="row">
+            <h2>Timeline</h2>
+            <span class="tag">Local time</span>
+          </div>
+          <div id="timeline"></div>
+        </article>
+      </div>
+      <p class="result" id="result" role="status"></p>
+      <p class="note">
+        Two drafts at the same time need a new slot. Editing a time clears its review mark. This
+        simulation never connects to X, schedules posts or publishes anything.
+      </p>
+    </main>
+    <footer>
+      <p>
+        Want the rest of the code?
+        <a href="mailto:info@onchainbureau.com?subject=GitHub%20%2F%20twitter-automation-planner"
+          >Email Onchain Bureau</a
+        >
+        or ask about joining <a href="https://t.me/web3bdhub">Web3 BD Hub</a> by referral.
+      </p>
+      <a href="https://wirebrain.onchainbureau.com/campaigns.html">Explore campaign playbooks ↗</a>
+    </footer>
+    <script>
+      const get = (id) => document.getElementById(id);
+      const slots = [
+        { time: "09:00", text: "A first look at the new studio.", reviewed: true },
+        { time: "11:30", text: "Which poster should we print?", reviewed: false },
+        { time: "14:00", text: "Watch the ink test in slow motion.", reviewed: true },
+        { time: "17:30", text: "Meet the maker behind the cover.", reviewed: true },
+      ];
+      let paused = false;
+      for (const item of slots) {
+        const row = document.createElement("div");
+        row.className = "slot";
+        const time = document.createElement("input"),
+          review = document.createElement("input"),
+          label = document.createElement("span");
+        label.textContent = item.text;
+        time.type = "time";
+        time.value = item.time;
+        time.setAttribute("aria-label", "Time for " + item.text);
+        review.type = "checkbox";
+        review.checked = item.reviewed;
+        review.setAttribute("aria-label", "Reviewed " + item.text);
+        time.oninput = () => {
+          item.time = time.value;
+          review.checked = item.reviewed = false;
+          render();
+        };
+        review.onchange = () => {
+          item.reviewed = review.checked;
+          render();
+        };
+        row.append(time, label, review);
+        get("slots").append(row);
+      }
+      function render() {
+        const timeline = get("timeline");
+        timeline.replaceChildren();
+        get("pause").textContent = paused ? "Resume preview" : "Pause queue";
+        get("pause").setAttribute("aria-pressed", String(paused));
+        try {
+          const rows = previewQueue(slots, get("clock").value, paused);
+          for (const item of rows) {
+            const row = document.createElement("div");
+            row.className = "slot";
+            const time = document.createElement("strong"),
+              copy = document.createElement("div"),
+              status = document.createElement("small");
+            time.textContent = item.time;
+            copy.textContent = item.text;
+            status.textContent = item.status;
+            copy.append(status);
+            row.append(time, copy);
+            timeline.append(row);
+          }
+          const next = rows.find((item) => item.status === "Upcoming");
+          get("result").textContent = paused
+            ? "Queue paused. All four drafts remain local."
+            : (next ? "Next reviewed slot at " + next.time + "." : "No upcoming reviewed slot.") +
+              " " +
+              rows.filter((item) => item.status === "Time conflict").length +
+              " drafts with a time conflict.";
+        } catch (error) {
+          get("result").textContent = error.message;
+        }
+      }
+      get("clock").oninput = render;
+      get("pause").onclick = () => {
+        paused = !paused;
+        render();
+      };
+      render();
+    </script>
+  </body>
+</html>
